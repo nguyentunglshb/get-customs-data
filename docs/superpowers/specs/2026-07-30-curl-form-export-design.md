@@ -44,6 +44,8 @@ The form area contains editable controls for the normalized request:
   - `4` - Trung Quốc thực nhập.
   - `5` - Trung Quốc thực xuất.
 
+The checked values come directly from the pasted curl body. For example, when the body contains `"typeRegistrationTransport":[0,1,2]`, only checkboxes `0`, `1`, and `2` are selected after apply. When the body contains all six values, all six checkboxes are selected.
+
 The export area contains:
 
 - A primary export button.
@@ -68,9 +70,12 @@ Parsing happens in the browser so users immediately see what was extracted from 
 - First non-flag URL argument.
 - `-X` or `--request` method.
 - `-H` or `--header` headers.
+- `-b` or `--cookie` values, preserving them as a `cookie` header when present.
 - Common body flags such as `--data-raw`, `--data`, and `-d`.
 
-After parsing, the UI JSON-parses the curl body and maps supported body params into the editable form. Unknown body params are preserved in an `extraBody` object so exporting does not accidentally drop fields the API needs.
+The parser must support curl copied from Windows `cmd.exe`, where `^` escapes quotes and line endings. A pasted command like `curl ^"https://...^" ^ ... --data-raw ^"^{^\^"gateId^\^":...^}^"` is normalized before tokenization so the JSON body can be parsed as ordinary JSON.
+
+After parsing, the UI JSON-parses the curl body and maps supported body params into the editable form. Unknown body params are preserved in an `extraBody` object so exporting does not accidentally drop fields the API needs. Credentials in examples and docs must be redacted; real Authorization and cookie values should only live in the user's pasted input and request payload at runtime.
 
 On export, the client sends a normalized payload to `/api/export`. The route merges the editable fields and preserved body params, forces paging fields for each page, overrides `typeRegistrationTransport` from the checkboxes, fetches in batches, and returns an Excel buffer.
 
@@ -94,8 +99,10 @@ The workbook keeps the current `../ts/excel.ts` columns, labels, formatting help
 Verification should include:
 
 - Parse a sample curl with Authorization header and JSON body.
+- Parse a Windows-style caret-escaped curl copied from the customs site.
 - Confirm the form hydrates URL, token, dates, company, gate, flags, registration step, and transport types.
-- Confirm checkbox changes override `typeRegistrationTransport`.
+- Confirm initial checkbox state exactly matches parsed `typeRegistrationTransport`, including `[0,1,2]` and `[0,1,2,3,4,5]`.
+- Confirm checkbox changes override parsed `typeRegistrationTransport` during export.
 - Run lint and build for the current Next app.
 - Manually export with a real curl if credentials are valid and network access is available.
 
