@@ -1,4 +1,4 @@
-import XLSX from "xlsx"
+import * as XLSX from "xlsx"
 import type {
   ApiResponse,
   ExportRequest,
@@ -198,6 +198,10 @@ export function formatDateTime(value: string | null | undefined): string {
 
   if (!year || !month || !day) return value
   return `${day}/${month}/${year}${time ? ` ${time.slice(0, 8)}` : ""}`
+}
+
+export function exportFilename(date = new Date()): string {
+  return `du-lieu-dang-ky-van-tai-${date.toISOString().slice(0, 10)}.xlsx`
 }
 
 async function fetchPage(

@@ -3,6 +3,7 @@ import test from "node:test"
 import {
   buildPageBody,
   createWorkbookBuffer,
+  exportFilename,
   fetchAllRegistrations,
   formatDateTime,
   normalizeExportRequest,
@@ -182,6 +183,13 @@ test("fetches pages until a short page is returned", async () => {
   assert.equal(rows.length, 100)
   assert.deepEqual(requestedPages, [1, 2, 3, 4, 5])
   assert.equal(formatDateTime("2026-06-01T08:09:10"), "01/06/2026 08:09:10")
+})
+
+test("creates dated Vietnamese export filename", () => {
+  assert.equal(
+    exportFilename(new Date("2026-07-30T00:00:00Z")),
+    "du-lieu-dang-ky-van-tai-2026-07-30.xlsx",
+  )
 })
 
 function emptyRegistration() {
