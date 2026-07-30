@@ -39,6 +39,7 @@ export default function Page() {
   const [form, setForm] = useState<FormState>(emptyForm)
   const [parseStatus, setParseStatus] = useState("")
   const [exportStatus, setExportStatus] = useState("")
+  const [isExporting, setIsExporting] = useState(false)
 
   function applyCurl() {
     try {
@@ -81,7 +82,10 @@ export default function Page() {
   }
 
   async function exportData() {
+    if (isExporting) return
+
     try {
+      setIsExporting(true)
       setExportStatus("Exporting...")
       const response = await fetch("/api/export", {
         method: "POST",
@@ -120,10 +124,12 @@ export default function Page() {
       setExportStatus(`Exported ${response.headers.get("x-record-count") ?? "0"} records`)
     } catch (error) {
       setExportStatus(error instanceof Error ? error.message : "Export failed")
+    } finally {
+      setIsExporting(false)
     }
   }
 
-  const canExport = Boolean(form.url && form.typeRegistrationTransport.length)
+  const canExport = Boolean(form.url && form.typeRegistrationTransport.length && !isExporting)
 
   return (
     <main className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
@@ -249,10 +255,19 @@ export default function Page() {
               onClick={exportData}
               disabled={!canExport}
             >
-              Export Excel
+              {isExporting ? "Fetching records..." : "Export Excel"}
             </button>
             {exportStatus ? <p className="text-sm text-slate-700">{exportStatus}</p> : null}
           </div>
+          {isExporting ? (
+            <div
+              className="h-2 overflow-hidden rounded bg-slate-200"
+              aria-label="Fetching records progress"
+              role="progressbar"
+            >
+              <div className="h-full w-1/3 animate-pulse rounded bg-emerald-600" />
+            </div>
+          ) : null}
         </section>
       </div>
     </main>
