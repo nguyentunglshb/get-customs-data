@@ -40,6 +40,7 @@ export default function Page() {
   const [parseStatus, setParseStatus] = useState("")
   const [exportStatus, setExportStatus] = useState("")
   const [isExporting, setIsExporting] = useState(false)
+  const [fileName, setFileName] = useState(() => defaultExportBaseName())
 
   function applyCurl() {
     try {
@@ -113,6 +114,7 @@ export default function Page() {
 
       const blob = await response.blob()
       const filename =
+        normalizeDownloadFilename(fileName) ||
         readFilename(response.headers.get("content-disposition")) ||
         "du-lieu-dang-ky-van-tai.xlsx"
       const url = URL.createObjectURL(blob)
@@ -206,6 +208,11 @@ export default function Page() {
               type="number"
               value={String(form.RegistrationTransportStep)}
               onChange={(value) => updateField("RegistrationTransportStep", Number(value))}
+            />
+            <TextField
+              label="File name"
+              value={fileName}
+              onChange={setFileName}
             />
           </div>
 
@@ -320,4 +327,15 @@ function readTransportTypes(value: unknown): number[] {
 function readFilename(value: string | null): string {
   if (!value) return ""
   return value.match(/filename="([^"]+)"/)?.[1] ?? ""
+}
+
+function defaultExportBaseName(date = new Date()): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  return `du_lieu_dang_ky_van_tai_thang_${month}`
+}
+
+function normalizeDownloadFilename(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return ""
+  return trimmed.toLowerCase().endsWith(".xlsx") ? trimmed : `${trimmed}.xlsx`
 }
