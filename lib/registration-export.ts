@@ -64,26 +64,20 @@ export function normalizeExportRequest(input: unknown): ExportRequest {
 }
 
 export function buildPageBody(request: ExportRequest, pageNumber: number): Record<string, unknown> {
-  const body: Record<string, unknown> = {
+  return {
     ...request.extraBody,
+    gateId: request.gateId,
+    CompanyPayName: request.CompanyPayName,
+    fromDate: request.fromDate,
+    toDate: request.toDate,
+    orderbyCreate: request.orderbyCreate,
+    StepCheck: request.StepCheck,
+    RegistrationTransportStep: request.RegistrationTransportStep,
+    isPaging: true,
+    pageNumber,
+    pageSize: PAGE_SIZE,
+    typeRegistrationTransport: request.typeRegistrationTransport,
   }
-
-  if (request.gateId) body.gateId = request.gateId
-  if (request.CompanyPayName) body.CompanyPayName = request.CompanyPayName
-  if (request.fromDate) body.fromDate = request.fromDate
-  if (request.toDate) body.toDate = request.toDate
-  if (request.orderbyCreate) body.orderbyCreate = request.orderbyCreate
-  if (request.StepCheck) body.StepCheck = request.StepCheck
-  if (request.RegistrationTransportStep) {
-    body.RegistrationTransportStep = request.RegistrationTransportStep
-  }
-
-  body.isPaging = true
-  body.pageNumber = pageNumber
-  body.pageSize = PAGE_SIZE
-  body.typeRegistrationTransport = request.typeRegistrationTransport
-
-  return body
 }
 
 export async function fetchAllRegistrations(

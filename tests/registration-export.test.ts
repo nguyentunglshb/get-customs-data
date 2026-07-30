@@ -66,12 +66,48 @@ test("buildPageBody preserves unknown fields and overrides paging and transport 
   assert.deepEqual(buildPageBody(request, 4), {
     extraServerFlag: "kept",
     gateId: "gate-1",
+    CompanyPayName: "",
     fromDate: "2026-06-01",
     toDate: "2026-06-30",
+    orderbyCreate: false,
+    StepCheck: false,
+    RegistrationTransportStep: 0,
     isPaging: true,
     pageNumber: 4,
     pageSize: 100,
     typeRegistrationTransport: [0, 1, 2],
+  })
+})
+
+test("buildPageBody preserves falsy API fields from the pasted curl body", () => {
+  const request = normalizeExportRequest({
+    url: "https://example.test/api",
+    method: "POST",
+    headers: {},
+    body: {
+      gateId: "gate-1",
+      CompanyPayName: "",
+      fromDate: "2026-06-01",
+      toDate: "2026-06-30",
+      orderbyCreate: false,
+      StepCheck: false,
+      RegistrationTransportStep: 0,
+      typeRegistrationTransport: [0, 1, 2, 3, 4, 5],
+    },
+  })
+
+  assert.deepEqual(buildPageBody(request, 1), {
+    gateId: "gate-1",
+    CompanyPayName: "",
+    fromDate: "2026-06-01",
+    toDate: "2026-06-30",
+    orderbyCreate: false,
+    StepCheck: false,
+    RegistrationTransportStep: 0,
+    isPaging: true,
+    pageNumber: 1,
+    pageSize: 100,
+    typeRegistrationTransport: [0, 1, 2, 3, 4, 5],
   })
 })
 
