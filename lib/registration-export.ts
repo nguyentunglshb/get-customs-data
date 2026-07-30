@@ -1,4 +1,13 @@
-import type { ExportRequest, RegistrationTransportType } from "./export-types"
+import XLSX from "xlsx"
+import type {
+  ApiResponse,
+  ExportRequest,
+  RegistrationTransportType,
+  TransportRegistration,
+} from "./export-types"
+
+export const PAGE_SIZE = 100
+export const BATCH_SIZE = 5
 
 export const TRANSPORT_TYPE_OPTIONS: Array<{
   value: RegistrationTransportType
@@ -71,10 +80,164 @@ export function buildPageBody(request: ExportRequest, pageNumber: number): Recor
 
   body.isPaging = true
   body.pageNumber = pageNumber
-  body.pageSize = 100
+  body.pageSize = PAGE_SIZE
   body.typeRegistrationTransport = request.typeRegistrationTransport
 
   return body
+}
+
+export async function fetchAllRegistrations(
+  request: ExportRequest,
+  fetcher: typeof fetch = fetch,
+): Promise<TransportRegistration[]> {
+  const allData: TransportRegistration[] = []
+  let currentPage = 1
+
+  while (true) {
+    const pageNumbers = Array.from({ length: BATCH_SIZE }, (_, index) => currentPage + index)
+    const pages = await Promise.all(
+      pageNumbers.map((pageNumber) => fetchPage(request, pageNumber, fetcher)),
+    )
+    let reachedLastPage = false
+
+    for (const rows of pages) {
+      allData.push(...rows)
+
+      if (rows.length < PAGE_SIZE) {
+        reachedLastPage = true
+        break
+      }
+    }
+
+    if (reachedLastPage) return allData
+    currentPage += BATCH_SIZE
+  }
+}
+
+export function registrationsToRows(
+  data: TransportRegistration[],
+): Array<Record<string, string | number>> {
+  return data.map((registration, index) => {
+    const goods = registration.registrationTransportGoods ?? []
+    const vehicles = registration.registrationTransportDetails ?? []
+    const changeVehicles = registration.changeVehicles ?? []
+
+    return {
+      STT: index + 1,
+      "Ngày tạo": formatDateTime(registration.createDate),
+      "Mã tờ khai phí": registration.numberOfDeclaration ?? "",
+      "Số tờ khai Hải quan": uniqueValues(goods.map((item) => item.numberHQ)),
+      "Công ty nộp phí": registration.feePayingCompanyName ?? "",
+      "Hàng hóa": uniqueValues(
+        goods.flatMap((item) =>
+          (item.registrationTransportGoodsDetails ?? []).map((detail) => detail.nameProduct),
+        ),
+      ),
+      "Tổng trọng lượng(Tấn)": registration.totalWeight ?? "",
+      "Loại tờ khai": transportTypeLabel(registration.type),
+      "Trạng thái": finishStatus(registration.isFinish),
+      "LLCN xác nhận": yesNo(registration.confirmFinish),
+      "Biển số xe": uniqueValues(vehicles.map((item) => item.licensePlate)),
+      "Biển số xe chuyên trách": uniqueValues(
+        vehicles.map((item) => item.dedicatedLicensePlate),
+      ),
+      "Biển số xe sang tải": uniqueValues(
+        changeVehicles.map((item) => item.licencePlateChange),
+      ),
+      "Loại hình xe": uniqueValues(vehicles.map((item) => item.vehicleType?.name)),
+      "Số container": uniqueValues(vehicles.map((item) => item.numberOfContainer)),
+      "Số mooc": uniqueValues(vehicles.map((item) => item.numberOfTrailer)),
+      "Doanh nghiệp tờ khai HQ": uniqueValues(goods.map((item) => item.companyName)),
+      "Loại hình hải quan": uniqueValues(goods.map((item) => item.typeHQ)),
+      "Loại hình XNK": uniqueValues(registration.importExportTypeChanges ?? []),
+      "Ngày đăng ký tờ khai Hải quan": uniqueValues(
+        goods.map((item) => formatDateTime(item.datetimeCreateHQ)),
+      ),
+      "Địa điểm dỡ hàng": uniqueValues(vehicles.map((item) => item.unloadingPlace)),
+    }
+  })
+}
+
+export function createWorkbookBuffer(data: TransportRegistration[]): Buffer {
+  const worksheet = XLSX.utils.json_to_sheet(registrationsToRows(data))
+  worksheet["!cols"] = [
+    { wch: 12 },
+    { wch: 20 },
+    { wch: 22 },
+    { wch: 25 },
+    { wch: 18 },
+    { wch: 45 },
+    { wch: 22 },
+    { wch: 16 },
+    { wch: 20 },
+    { wch: 16 },
+    { wch: 20 },
+    { wch: 25 },
+    { wch: 22 },
+    { wch: 45 },
+    { wch: 25 },
+    { wch: 18 },
+    { wch: 40 },
+    { wch: 22 },
+    { wch: 25 },
+    { wch: 28 },
+    { wch: 40 },
+  ]
+  worksheet["!autofilter"] = { ref: worksheet["!ref"] ?? "A1:U1" }
+
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Dữ liệu")
+  return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer
+}
+
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return ""
+
+  const [date = "", time = ""] = value.split("T")
+  const [year, month, day] = date.split("-")
+
+  if (!year || !month || !day) return value
+  return `${day}/${month}/${year}${time ? ` ${time.slice(0, 8)}` : ""}`
+}
+
+async function fetchPage(
+  request: ExportRequest,
+  pageNumber: number,
+  fetcher: typeof fetch,
+): Promise<TransportRegistration[]> {
+  const response = await fetcher(request.url, {
+    method: request.method || "POST",
+    headers: {
+      ...request.headers,
+      "content-type": request.headers["content-type"] || "application/json",
+    },
+    body: JSON.stringify(buildPageBody(request, pageNumber)),
+  })
+  const json = (await response.json()) as ApiResponse
+
+  if (!response.ok || json.result !== 1) {
+    throw new Error(`Trang ${pageNumber}: ${json.message || `HTTP ${response.status}`}`)
+  }
+
+  return json.data ?? []
+}
+
+function uniqueValues(values: Array<string | null | undefined>): string {
+  return [...new Set(values.map((value) => value?.trim()).filter(Boolean))].join("\n")
+}
+
+function transportTypeLabel(value: number | null | undefined): string {
+  return TRANSPORT_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? ""
+}
+
+function finishStatus(value: boolean | null | undefined): string {
+  if (value == null) return ""
+  return value ? "Đã hoàn thành" : "Chưa hoàn thành"
+}
+
+function yesNo(value: boolean | null | undefined): string {
+  if (value == null) return ""
+  return value ? "Có" : "Không"
 }
 
 function validateRequest(request: ExportRequest) {
